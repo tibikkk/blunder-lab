@@ -70,6 +70,37 @@ function mainLine(pgns) {
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const r1 = (n) => (n == null ? null : Math.round(n * 10) / 10);
 
+// ---- Time on the clock. Chess.com puts {[%clk 0:09:58.3]} after every move in the PGN.
+function clockTimes(pgn) {
+  const out = [];
+  const body = String(pgn || '').replace(/^\[[^\]]*\]\s*$/gm, '');
+  const re = /\{([^}]*)\}/g;
+  let m;
+  while ((m = re.exec(body))) {
+    const c = m[1].match(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/);
+    if (c) out.push(Number(c[1]) * 3600 + Number(c[2]) * 60 + Number(c[3]));
+  }
+  return out; // out[ply - 1] = clock of the player who made that move
+}
+// "600" -> {base: 600, inc: 0}, "180+2" -> {base: 180, inc: 2}, daily "1/86400" -> null
+function timeControl(tc) {
+  const m = String(tc || '').match(/^(\d+)(?:\+(\d+))?$/);
+  return m ? { base: Number(m[1]), inc: Number(m[2] || 0) } : null;
+}
+// Per move: time spent, time left and the fraction of the base time left (null when the game has no clocks)
+function moveTimes(pgn, tc) {
+  const ctl = timeControl(tc);
+  const clk = clockTimes(pgn);
+  if (!ctl || clk.length < 6) return null;
+  return clk.map((rem, i) => {
+    const prev = i >= 2 ? clk[i - 2] : ctl.base;
+    return { ply: i + 1, remaining: rem, spent: Math.max(0, prev - rem + ctl.inc), frac: rem / ctl.base };
+  });
+}
+const SPENT = [[0, 3], [3, 10], [10, 30], [30, 1e9]];
+const LEFT = [[0.5, 9], [0.2, 0.5], [0, 0.2]];
+const bucketStat = (arr) => ({ moves: arr.length, avgLoss: r1(avg(arr.map((x) => x.loss))), badPct: arr.length ? Math.round((arr.filter((x) => x.bad).length / arr.length) * 100) : null });
+
 // games: [{url, t, time_class, color, result, my_rating, accuracy, opening}]
 // analyses: [{url, my_color, data: {start, moves, counts}}]
 function buildCoach(games, analyses, opening = '', { lang = 'cs' } = {}) {
@@ -142,6 +173,27 @@ function buildCoach(games, analyses, opening = '', { lang = 'cs' } = {}) {
       }
     });
   }
+  // Time management: how much time you spent on each of your moves and how much was left
+  const tmoves = [];
+  const timeouts = games.filter((g) => g.result === 'loss' && g.how === 'timeout').length;
+  for (const a of use) {
+    const g = gameOf.get(a.url);
+    const mt = g && g.pgn ? moveTimes(g.pgn, g.time_control) : null;
+    if (!mt) continue;
+    a.data.moves.forEach((m) => {
+      if (m.color !== a.my_color || m.ply <= 10) return; // the first moves are played from memory
+      const t = mt[m.ply - 1];
+      if (t) tmoves.push({ spent: t.spent, frac: t.frac, loss: m.loss, bad: m.class === 'mistake' || m.class === 'blunder' });
+    });
+  }
+  const spentLabels = en ? ['< 3 s', '3 to 10 s', '10 to 30 s', '30 s or more'] : ['< 3 s', '3 až 10 s', '10 až 30 s', '30 s a víc'];
+  const leftLabels = en ? ['more than 50 % left', '20 to 50 % left', 'under 20 % left (time trouble)'] : ['víc než 50 % času', '20 až 50 %', 'pod 20 % (časová tíseň)'];
+  const time = tmoves.length >= 30 ? {
+    moves: tmoves.length, timeouts,
+    bySpent: SPENT.map(([lo, hi], i) => ({ label: spentLabels[i], ...bucketStat(tmoves.filter((x) => x.spent >= lo && x.spent < hi)) })),
+    byLeft: LEFT.map(([lo, hi], i) => ({ label: leftLabels[i], ...bucketStat(tmoves.filter((x) => x.frac >= lo && x.frac < hi)) })),
+  } : null;
+
   const phases = Object.entries(phase).map(([id, list]) => ({
     id, name: PH[id], moves: list.length, avgLoss: r1(avg(list.map((m) => m.loss))), accuracy: r1(avg(list.map((m) => m.accuracy))),
     mistakes: list.filter((m) => m.class === 'mistake').length, blunders: list.filter((m) => m.class === 'blunder').length,
@@ -174,6 +226,18 @@ function buildCoach(games, analyses, opening = '', { lang = 'cs' } = {}) {
     ? `${thrown} of your ${bad} mistakes came in a winning position (advantage of at least 65 %). When you are ahead, check what your opponent can take or attack before you move.`
     : `${thrown} z ${bad} svých chyb jsi udělal ve vyhrané pozici (výhoda aspoň 65 %). Když vedeš, zkontroluj před tahem, co soupeř vezme nebo napadne.`,
   action: { type: 'phase', id: 'all', label: en ? 'Puzzles: all mistakes' : 'Úlohy: všechny chyby' } });
+  if (time) {
+    const trouble = time.byLeft[2], calm = time.byLeft[0], rush = time.bySpent[0];
+    if (trouble.moves >= 10 && calm.badPct != null && trouble.badPct != null && trouble.badPct >= calm.badPct * 1.5 && trouble.badPct - calm.badPct >= 5) advice.push({ text: en
+      ? `In time trouble (under 20 % of the clock left) you make a mistake in ${trouble.badPct} % of your moves, against ${calm.badPct} % when you are calm. Save time in the opening so the end of the game is not played on the last seconds.`
+      : `V časové tísni (pod 20 % času) děláš chyby v ${trouble.badPct} % tahů, v klidu jen v ${calm.badPct} %. Šetři čas v zahájení, ať nehraješ konec partie na poslední vteřiny.` });
+    else if (rush.moves >= 15 && rush.badPct != null && rush.badPct >= 15) advice.push({ text: en
+      ? `Moves played in under 3 seconds are a mistake ${rush.badPct} % of the time. When something can be captured or attacked, take a few seconds before you move.`
+      : `Tahy pod 3 vteřiny jsou u tebe chyba v ${rush.badPct} % případů. Když je co protivník vzít nebo napadnout, dej si před tahem aspoň pár vteřin.` });
+    if (time.timeouts >= 2) advice.push({ text: en
+      ? `You lost on time ${time.timeouts} times. Spend less time on the obvious moves in the opening so you keep a reserve for the hard decisions.`
+      : `${time.timeouts}× jsi prohrál na čas. V zahájení dej méně času na jasné tahy, ať ti zbyde rezerva na těžká rozhodnutí.` });
+  }
   const weakOpening = openings.filter((o) => o.games >= 5).sort((a, b) => a.winPct - b.winPct)[0];
   if (weakOpening && weakOpening.winPct < 50) advice.push({ text: en
     ? `The "${weakOpening.name}" is not working for you: ${weakOpening.winPct} % wins from ${weakOpening.games} games. Review your main line and try it again.`
@@ -188,7 +252,7 @@ function buildCoach(games, analyses, opening = '', { lang = 'cs' } = {}) {
   return {
     games: games.length, analyzed: analyses.length, record: { win: wins, loss: losses, draw: games.length - wins - losses },
     avgAccuracy: r1(avg(accs)), counts, perGame: use.length ? { inaccuracy: r1(counts.inaccuracy / use.length), mistake: r1(counts.mistake / use.length), blunder: r1(counts.blunder / use.length) } : null,
-    ratings, phases, openings, puzzles: puzzles.slice(0, 300), puzzleTotal: puzzles.length, mistakesTotal: bad, thrown, advice, selected: opening || null,
+    ratings, phases, time, openings, puzzles: puzzles.slice(0, 300), puzzleTotal: puzzles.length, mistakesTotal: bad, thrown, advice, selected: opening || null,
   };
 }
 
@@ -232,4 +296,4 @@ function matchSystems(games, systems) {
   return out;
 }
 
-module.exports = { matchSystems, myMoveKeys, sanTokens, buildCoach, openingFamily, phaseOf, PHASES };
+module.exports = { clockTimes, timeControl, moveTimes, matchSystems, myMoveKeys, sanTokens, buildCoach, openingFamily, phaseOf, PHASES };

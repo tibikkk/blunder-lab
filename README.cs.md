@@ -19,6 +19,18 @@ Zjisti, **kde prohráváš partie**. Blunder Lab stáhne tvoje partie z Chess.co
 | **Rady** | Krátký seznam konkrétních věcí k procvičení podle tvých čísel |
 | **Úlohy z tvých hrubek** | Pozice z tvých partií, kde jsi udělal chybu, s nejlepším tahem |
 
+## Vyzkoušej to za 10 vteřin
+
+Bez účtu na Chess.com a bez enginu. Vypíše celý report na 7 slavných ukázkových partiích (rozebraných předem Stockfishem, časy na hodinách jsou pro ukázku vygenerované):
+
+```bash
+git clone https://github.com/tibikkk/blunder-lab.git
+cd blunder-lab && npm install
+node src/cli.js --demo
+```
+
+![Ukázka reportu](docs/images/demo.png)
+
 ## Rychlý start
 
 Potřebuješ Node.js 22.5 nebo novější.

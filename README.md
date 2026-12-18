@@ -1,5 +1,7 @@
 # Blunder Lab
 
+[![tests](https://github.com/tibikkk/blunder-lab/actions/workflows/test.yml/badge.svg)](https://github.com/tibikkk/blunder-lab/actions/workflows/test.yml)
+
 Find out **where you lose games**. Blunder Lab downloads your games from Chess.com, analyses every move with a local **Stockfish** engine, and tells you which phase of the game, which openings and which kinds of mistakes cost you the most. It also turns your own blunders into **puzzles**.
 
 [Česky](README.cs.md)
@@ -8,16 +10,31 @@ Find out **where you lose games**. Blunder Lab downloads your games from Chess.c
 - No account, no API key.
 - Works as a command-line tool, and its logic is a small module (it only depends on chess.js) that you can reuse (`src/coach.js`).
 
+![Blunder Lab demo report](docs/images/demo.gif)
+
 ## What you get
 
 | Report | What it tells you |
 |---|---|
 | **Rating overview** | Current, average, last-20 and peak rating per time control |
 | **Mistakes by phase** | Average win-chance lost per move in the opening, middlegame and endgame, plus counts of inaccuracies, mistakes and blunders |
+| **Time management** | How much time you spend per move and how much is left, and whether your mistakes come from rushed moves or from time trouble (needs the clock times Chess.com puts in the PGN) |
 | **Openings** | Games, win rate and accuracy per opening family, plus mistakes in the first 10 moves |
 | **Your own openings** | Define an opening as a set of moves you play (order does not matter, optionally mirrored king side ↔ queen side) and see how many of your games used it and how they went |
 | **Advice** | A short list of concrete things to practise, based on your own numbers |
 | **Puzzles from your blunders** | Positions from your games where you went wrong, with the best move |
+
+## Try it in 10 seconds
+
+No Chess.com account and no engine needed. This prints a full report on 7 famous sample games (analysed in advance with Stockfish, clock times are generated for the demo):
+
+```bash
+git clone https://github.com/tibikkk/blunder-lab.git
+cd blunder-lab && npm install
+node src/cli.js --demo
+```
+
+[Full screenshot of the report](docs/images/demo.png)
 
 ## Quick start
 

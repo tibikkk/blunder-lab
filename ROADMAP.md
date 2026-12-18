@@ -7,12 +7,13 @@ Done:
 - [x] Mistakes by game phase, opening statistics, advice
 - [x] Your own opening systems (order-independent, optional king/queen-side mirroring)
 - [x] Puzzles from your own blunders
-- [x] Unit tests for the pure logic
+- [x] Unit tests for the pure logic, run on every push (GitHub Actions)
+- [x] `--demo` mode with sample games (no account needed)
 
 Ideas:
 - [ ] Analyse deeper on demand (higher movetime) for important games
 - [ ] Opening tree with the moves you actually played in each position
-- [ ] Time-trouble detection from the clock comments in the PGN
+- [x] Time-trouble detection from the clock comments in the PGN
 - [ ] A small web UI (an interactive version already exists in the author's personal dashboard)
 - [ ] Support for Lichess games
 - [ ] Export puzzles to a file you can import into other tools
