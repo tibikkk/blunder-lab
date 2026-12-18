@@ -26,7 +26,7 @@
   },
   "scripts": {
     "start": "node src/cli.js",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.js\""
   },
   "bin": {
     "blunder-lab": "src/cli.js"
