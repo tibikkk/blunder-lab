@@ -1,0 +1,34 @@
+{
+  "name": "blunder-lab",
+  "version": "0.2.0",
+  "description": "Find where you lose games: Chess.com games analysed with Stockfish, mistakes by phase, opening stats and puzzles from your own blunders",
+  "main": "src/cli.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "stockfish": "^19.0.2"
+  },
+  "license": "MIT",
+  "author": "tibikkk",
+  "keywords": [
+    "chess",
+    "stockfish",
+    "chess.com",
+    "analysis",
+    "puzzles"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tibikkk/blunder-lab.git"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "test": "node --test test/"
+  },
+  "bin": {
+    "blunder-lab": "src/cli.js"
+  }
+}
